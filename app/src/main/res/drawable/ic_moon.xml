@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 三日月と小さな星。108dp の安全領域(中央66dp)に収める -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#A8B8E8"
+        android:pathData="M60,30 A24,24 0 1,0 78,66 A19,19 0 1,1 60,30 Z" />
+    <path
+        android:fillColor="#F5C572"
+        android:pathData="M70,36 L71.6,40.4 L76,42 L71.6,43.6 L70,48 L68.4,43.6 L64,42 L68.4,40.4 Z" />
+</vector>
