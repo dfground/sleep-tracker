@@ -62,19 +62,22 @@
   }
   .msg { font-size: 12px; margin: 4px 0 10px; color: var(--warn); }
   .msg.ok { color: var(--accent); }
-  .chart-outer { display: flex; gap: 8px; height: 260px; }
-  .axis { position: relative; width: 34px; flex-shrink: 0; }
+  .chart-outer { display: flex; gap: 8px; align-items: flex-start; }
+  .axis { position: relative; width: 34px; height: 260px; flex-shrink: 0; }
   .axis-tick { position: absolute; left: 0; font-size: 9px; color: var(--faint); transform: translateY(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .bars { flex: 1; display: flex; gap: 3px; position: relative; min-width: 0; }
+  .bars { display: flex; position: relative; height: 260px; }
   .gridline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
-  .bar-col { flex: 1 1 0; min-width: 0; position: relative; height: 100%; }
-  .bar-col.wk::before { content: ""; position: absolute; top: -6px; bottom: -6px; left: -3px; border-left: 2px dashed #F5C572; z-index: 1; pointer-events: none; }
-  .tbar { position: absolute; left: 0; right: 0; border-radius: 4px; min-height: 3px; }
+  .bar-col { flex: 0 0 var(--colw, 18px); position: relative; height: 100%; }
+  .bar-col.wk::before { content: ""; position: absolute; top: -6px; bottom: -6px; left: -1px; border-left: 2px dashed #F5C572; z-index: 1; pointer-events: none; }
+  .tbar { position: absolute; left: 1.5px; right: 1.5px; border-radius: 4px; min-height: 3px; }
   .date-row { display: flex; gap: 8px; margin-top: 6px; }
   .axis-spacer { width: 34px; flex-shrink: 0; }
-  .date-cols { flex: 1; display: flex; gap: 3px; min-width: 0; }
-  .date-col-label { flex: 1 1 0; min-width: 0; text-align: center; font-size: 9px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .date-cols { display: flex; margin-top: 18px; }
+  .date-col-label { flex: 0 0 var(--colw, 18px); position: relative; text-align: center; font-size: 9px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .date-col-label.today { color: var(--fg); font-weight: 600; }
+  .date-col-label .mon { position: absolute; top: -14px; left: 2px; color: var(--muted); white-space: nowrap; }
+  .chart-scroll { flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; }
+  .chart-inner { width: calc(var(--n) * var(--colw, 18px)); }
   .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .chart-legend { font-size: 10px; color: var(--faint); margin-top: 8px; }
   .empty { text-align: center; color: var(--faint); font-size: 12px; padding: 30px 0; line-height: 1.7; }
@@ -135,9 +138,9 @@
   </div>
 
   <div class="card">
-    <div class="chart-head"><div class="label-sm">直近2週間(就寝から起床まで)</div><div class="label-sm" id="chartRange"></div></div>
+    <div class="chart-head"><div class="label-sm">睡眠の推移(就寝から起床まで)</div><div class="label-sm" id="chartRange"></div></div>
     <div id="chartArea"></div>
-    <div class="chart-legend">黄色の点線より右が直近7日間です</div>
+    <div class="chart-legend">黄色の点線より右が直近7日間です。左右にスクロールすると過去の記録を見られます。</div>
   </div>
 
   <div class="card dark" id="listCard" hidden>
@@ -224,6 +227,28 @@ function persist(list) {
 }
 
 // 描画 ---------------------------------------------------------------
+// グラフの横スクロール: 1画面に14日分。開いたときは今日(右端)を表示し、見えている期間を右上に出す
+function setupScroll(days) {
+  const sc = $("chartScroll"); if (!sc) return;
+  const N = days.length;
+  const colw = () => sc.clientWidth / 14;
+  sc.style.setProperty("--colw", colw() + "px");
+  sc.scrollLeft = sc.scrollWidth;
+  const upd = () => {
+    const a = Math.max(0, Math.min(N - 14, Math.round(sc.scrollLeft / colw())));
+    const b = Math.min(N - 1, a + 13);
+    $("chartRange").textContent = `${days[a].m}/${days[a].d} - ${days[b].m}/${days[b].d}`;
+  };
+  sc.onscroll = upd;
+  upd();
+}
+window.addEventListener("resize", () => {
+  const sc = $("chartScroll"); if (!sc) return;
+  const atEnd = sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4;
+  sc.style.setProperty("--colw", sc.clientWidth / 14 + "px");
+  if (atEnd) sc.scrollLeft = sc.scrollWidth;
+});
+
 function render() {
   const last7 = entries.slice(-7);
 
@@ -250,14 +275,17 @@ function render() {
   const p2 = (n) => String(n).padStart(2, "0");
   const base = new Date(); base.setHours(0, 0, 0, 0);
   const days = [];
-  for (let i = 13; i >= 0; i--) {
+  const first = entries.length ? new Date(entries[0].date + "T00:00:00") : base;
+  const span = Math.min(1095, Math.max(13, Math.round((base - first) / 86400000)));
+  for (let i = span; i >= 0; i--) {
     const d = new Date(base); d.setDate(base.getDate() - i);
     days.push({ key: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, m: d.getMonth() + 1, d: d.getDate() });
   }
   const byDate = {}; entries.forEach((e) => { byDate[e.date] = e; });
-  $("chartRange").textContent = `${days[0].m}/${days[0].d} - ${days[13].m}/${days[13].d}`;
-  if (!days.some((x) => byDate[x.key])) {
-    chart.innerHTML = '<div class="empty">直近2週間の記録がありません。<br>上のフォームで就寝・起床時刻を入れて「記録する」を押すと、ここに帯で表示されます。</div>';
+  const N = days.length;
+  $("chartRange").textContent = `${days[N - 14].m}/${days[N - 14].d} - ${days[N - 1].m}/${days[N - 1].d}`;
+  if (entries.length === 0) {
+    chart.innerHTML = '<div class="empty">まだ記録がありません。<br>上のフォームで就寝・起床時刻を入れて「記録する」を押すと、ここに帯で表示されます。</div>';
   } else {
     const ticks = [18, 21, 0, 3, 6, 9, 12, 15, 18];
     const n = ticks.length - 1;
@@ -279,16 +307,18 @@ function render() {
         const color = e.hours >= 7 ? "var(--accent)" : e.hours >= 6 ? "var(--muted)" : "var(--warn)";
         bar = `<div class="tbar" style="top:${(b / 1440) * 100}%;height:${Math.max(1, ((w - b) / 1440) * 100)}%;background:${color}"></div>`;
       }
-      bars += `<div class="bar-col${i === 7 ? " wk" : ""}">${bar}</div>`;
+      bars += `<div class="bar-col${i === N - 7 ? " wk" : ""}">${bar}</div>`;
     });
     bars += "</div>";
-    // 日付は日のみ表示(期間は右上に表示)。幅の狭い画面でもはみ出さない
-    let labels = '<div class="date-row"><div class="axis-spacer"></div><div class="date-cols">';
+    // 日付は日のみ。月の初日と左端には月を添える
+    let labels = '<div class="date-cols">';
     days.forEach((x, i) => {
-      labels += `<div class="date-col-label${i === 13 ? " today" : ""}">${x.d}</div>`;
+      const mon = (i === 0 || x.d === 1) ? `<span class="mon">${x.m}月</span>` : "";
+      labels += `<div class="date-col-label${i === N - 1 ? " today" : ""}">${mon}${x.d}</div>`;
     });
-    labels += "</div></div>";
-    chart.innerHTML = `<div class="chart-outer">${axis}${bars}</div>${labels}`;
+    labels += "</div>";
+    chart.innerHTML = `<div class="chart-outer">${axis}<div class="chart-scroll" id="chartScroll"><div class="chart-inner" style="--n:${N}">${bars}${labels}</div></div></div>`;
+    setupScroll(days);
   }
 
   const list = $("listArea");
