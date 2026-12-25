@@ -68,7 +68,7 @@
   .bars { flex: 1; display: flex; gap: 3px; position: relative; min-width: 0; }
   .gridline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
   .bar-col { flex: 1 1 0; min-width: 0; position: relative; height: 100%; }
-  .bar-col.wk::before { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; border-left: 1.5px dashed var(--accent-hi); opacity: 0.7; }
+  .bar-col.wk::before { content: ""; position: absolute; top: -6px; bottom: -6px; left: -3px; border-left: 2px dashed #F5C572; z-index: 1; pointer-events: none; }
   .tbar { position: absolute; left: 0; right: 0; border-radius: 4px; min-height: 3px; }
   .date-row { display: flex; gap: 8px; margin-top: 6px; }
   .axis-spacer { width: 34px; flex-shrink: 0; }
@@ -105,7 +105,7 @@
   <div class="head">
     <div class="eyebrow">Sleep Log</div>
     <h1>睡眠記録</h1>
-    <div class="status">記録はこのスマホの中に保存しています</div>
+    <div class="status">記録はこのスマホの中に保存しています<span id="appVersion"></span></div>
   </div>
 
   <div class="card">
@@ -137,7 +137,7 @@
   <div class="card">
     <div class="chart-head"><div class="label-sm">直近2週間(就寝から起床まで)</div><div class="label-sm" id="chartRange"></div></div>
     <div id="chartArea"></div>
-    <div class="chart-legend">点線より右が直近7日間です</div>
+    <div class="chart-legend">黄色の点線より右が直近7日間です</div>
   </div>
 
   <div class="card dark" id="listCard" hidden>
@@ -440,6 +440,7 @@ $("importFile").addEventListener("change", (ev) => {
 });
 
 // 起動 ---------------------------------------------------------------
+try { if (window.Android && window.Android.getVersion) $("appVersion").textContent = "(v" + window.Android.getVersion() + ")"; } catch (e) {}
 entries = sortEntries(readLocal());
 render();
 }
